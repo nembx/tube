@@ -165,7 +165,7 @@ public struct RegularSearchView: View {
                 }
             ) {
                 if model.isLoadingMore {
-                    BangumiSkeletonGrid(placeholderCount: 4)
+                    BangumiSkeletonGrid.loadMore()
                         .padding(.top, 4)
                 }
             }

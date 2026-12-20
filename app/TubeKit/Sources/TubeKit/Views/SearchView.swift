@@ -13,8 +13,19 @@ public struct SearchView: View {
     @FocusState private var isTagDraftFocused: Bool
     @State private var expandedFacet: SearchFacet?
     @State private var newTagDraft: String = ""
+    /// 窄屏宫格密度（3 列 / 2 列），与追番页、分区页共用同一份持久化设置。
+    @AppStorage(FollowGridSettings.densityKey) private var gridDensityRaw: String =
+        FollowGridSettings.densityDefault.rawValue
 
     private let metrics = SearchMetrics.compact
+
+    private var gridDensity: FollowGridDensity {
+        FollowGridSettings.density(rawValue: gridDensityRaw)
+    }
+
+    private var showsDensityToggle: Bool {
+        model.isSearching || !model.results.isEmpty
+    }
 
     /// 最近搜索一次最多摆多少个。
     private static let historyLimit: Int = 10
@@ -74,6 +85,13 @@ public struct SearchView: View {
         .environment(\.colorScheme, .dark)
         .navigationTitle("")
         .toolbarBackground(.hidden, for: .automatic)
+        .toolbar {
+            if showsDensityToggle {
+                ToolbarItem(placement: .primaryAction) {
+                    BangumiGridDensityButton(densityRaw: $gridDensityRaw)
+                }
+            }
+        }
     }
 
     /// 没有任何搜索上下文：页面底部接的是与首页一致的浏览分区流。
@@ -104,7 +122,7 @@ public struct SearchView: View {
     @ViewBuilder
     private var content: some View {
         if model.isSearching && model.results.isEmpty {
-            BangumiSkeletonGrid()
+            BangumiSkeletonGrid(compactColumnCount: gridDensity.columnCount)
         } else if let error = model.lastError, model.results.isEmpty {
             EmptyStateView(
                 systemImage: "wifi.exclamationmark",
@@ -155,10 +173,11 @@ public struct SearchView: View {
                 onTapItem: onTapItem,
                 onLoadMore: { item in
                     await model.loadMoreIfNeeded(currentItem: item)
-                }
+                },
+                compactColumnCount: gridDensity.columnCount
             ) {
                 if model.isLoadingMore {
-                    BangumiSkeletonGrid(placeholderCount: 4)
+                    BangumiSkeletonGrid.loadMore(compactColumnCount: gridDensity.columnCount)
                         .padding(.top, 4)
                 }
             }

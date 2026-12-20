@@ -22,21 +22,56 @@ enum BangumiGridLayout {
     /// 窄屏（iPhone）默认 3 列。自适应那套在手机上只排得下 2 列，单卡被撑到 170–190pt，
     /// 比首页横向行的 130pt 卡大一圈；3 列约 108–121pt，和首页一个量级。
     /// 列间距沿用首页横向行的卡距，让两处节奏一致。
-    /// 追番页的密度开关可以把它切到 2 列（`FollowGridDensity`），其余调用方维持默认。
+    /// 追番、分区、搜索等窄屏宫格页可通过密度开关在 3 列 / 2 列之间统一切换（`FollowGridDensity`）。
     static let compactColumnCount: Int = 3
     static let compactHorizontalSpacing: CGFloat = BangumiSectionLayout.cardSpacing
     static let compactVerticalSpacing: CGFloat = 16
+
+    /// 骨架屏首屏默认行数（窄屏按列数铺满整行：3 列 12 张 / 2 列 8 张）。
+    static let initialSkeletonRows: Int = 4
+    /// 骨架屏分页加载默认行数（窄屏补齐一整行：3 列 3 张 / 2 列 2 张）。
+    static let loadMoreSkeletonRows: Int = 1
+    /// 宽屏自适应宫格的默认占位卡数。
+    static let regularInitialSkeletonCount: Int = 8
+    static let regularLoadMoreSkeletonCount: Int = 4
 
     static var compactColumns: [GridItem] {
         compactColumns(count: compactColumnCount)
     }
 
-    /// 按指定列数给窄屏排宫格。追番页的密度开关传 2 或 3。
+    /// 按指定列数给窄屏排宫格。密度开关传 2 或 3。
     static func compactColumns(count: Int) -> [GridItem] {
         Array(
             repeating: GridItem(.flexible(), spacing: compactHorizontalSpacing, alignment: .top),
             count: max(1, count)
         )
+    }
+
+    /// 按当前 size class 与窄屏列数返回列定义，`BangumiGrid` 与 `BangumiSkeletonGrid` 共用，
+    /// 保证加载中骨架屏与加载完成后的内容列数严格一致。
+    static func columns(
+        isCompact: Bool,
+        compactColumnCount: Int = compactColumnCount
+    ) -> [GridItem] {
+        isCompact ? compactColumns(count: compactColumnCount) : columns
+    }
+
+    /// 按当前 size class 返回行间距，`BangumiGrid` 与 `BangumiSkeletonGrid` 共用。
+    static func verticalSpacing(isCompact: Bool) -> CGFloat {
+        isCompact ? compactVerticalSpacing : verticalSpacing
+    }
+
+    /// 骨架屏占位卡数量：窄屏按「行数 × 列数」保证每行铺满，宽屏走自适应默认数量。
+    static func skeletonPlaceholderCount(
+        isCompact: Bool,
+        compactColumnCount: Int = compactColumnCount,
+        compactRows: Int = initialSkeletonRows,
+        regularCount: Int = regularInitialSkeletonCount
+    ) -> Int {
+        if isCompact {
+            return max(1, compactColumnCount) * max(1, compactRows)
+        }
+        return max(1, regularCount)
     }
 
     /// 窄屏单卡的宽度，给测试和预览估算用。
@@ -65,14 +100,14 @@ public struct BangumiGrid<Footer: View>: View {
     private let items: [BangumiItem]
     private let onTapItem: (BangumiItem) -> Void
     private let onLoadMore: (BangumiItem) async -> Void
-    /// 窄屏宫格列数。只有追番页会传 2（宫格密度开关），其余调用方维持 3 列。
+    /// 窄屏宫格列数。默认 3 列，追番 / 分区 / 搜索页可通过密度开关切 2 列。
     private let compactColumnCount: Int
     private let footer: Footer
     #if os(iOS)
         @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
 
-    /// iPhone 走固定 3 列，iPad / Mac 仍按宽度自适应。
+    /// iPhone 走固定列数，iPad / Mac 仍按宽度自适应。
     private var isCompact: Bool {
         #if os(iOS)
             return sizeClass == .compact
@@ -97,7 +132,7 @@ public struct BangumiGrid<Footer: View>: View {
         )
     }
 
-    /// - Parameter compactColumnCount: 窄屏宫格列数。只有追番页会传 2（宫格密度开关）。
+    /// - Parameter compactColumnCount: 窄屏宫格列数（3 或 2）。
     public init(
         items: [BangumiItem],
         onTapItem: @escaping (BangumiItem) -> Void,
@@ -113,14 +148,13 @@ public struct BangumiGrid<Footer: View>: View {
     }
 
     public var body: some View {
-        let verticalSpacing = isCompact
-            ? BangumiGridLayout.compactVerticalSpacing
-            : BangumiGridLayout.verticalSpacing
+        let verticalSpacing = BangumiGridLayout.verticalSpacing(isCompact: isCompact)
         VStack(alignment: .leading, spacing: verticalSpacing) {
             LazyVGrid(
-                columns: isCompact
-                    ? BangumiGridLayout.compactColumns(count: compactColumnCount)
-                    : BangumiGridLayout.columns,
+                columns: BangumiGridLayout.columns(
+                    isCompact: isCompact,
+                    compactColumnCount: compactColumnCount
+                ),
                 alignment: .leading,
                 spacing: verticalSpacing
             ) {
@@ -142,5 +176,28 @@ public struct BangumiGrid<Footer: View>: View {
             footer
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// 窄屏宫格密度切换按钮（三列 ↔ 两列），供追番、分区、搜索页统一使用。
+struct BangumiGridDensityButton: View {
+    @Binding var densityRaw: String
+
+    private var density: FollowGridDensity {
+        FollowGridSettings.density(rawValue: densityRaw)
+    }
+
+    var body: some View {
+        Button(action: toggle) {
+            Image(systemName: density.systemImage)
+                .contentTransition(.symbolEffect(.replace))
+        }
+        .accessibilityLabel("切换为\(density.toggled.label)宫格")
+    }
+
+    private func toggle() {
+        withAnimation(.easeInOut(duration: 0.18)) {
+            densityRaw = density.toggled.rawValue
+        }
     }
 }

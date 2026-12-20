@@ -106,4 +106,62 @@ struct BangumiGridLayoutTests {
         // 列数非法时退化成 1 列，而不是除出负数 / 崩溃
         #expect(BangumiGridLayout.compactItemWidth(forWidth: width, count: 0) == width)
     }
+
+    @Test("shared columns and spacing follow compact size class and column count")
+    func sharedColumnsAndSpacing() {
+        #expect(BangumiGridLayout.columns(isCompact: true, compactColumnCount: 3).count == 3)
+        #expect(BangumiGridLayout.columns(isCompact: true, compactColumnCount: 2).count == 2)
+        #expect(BangumiGridLayout.columns(isCompact: false, compactColumnCount: 2).count == 1)
+        #expect(BangumiGridLayout.verticalSpacing(isCompact: true) == BangumiGridLayout.compactVerticalSpacing)
+        #expect(BangumiGridLayout.verticalSpacing(isCompact: false) == BangumiGridLayout.verticalSpacing)
+    }
+
+    @Test("skeleton placeholder count fills complete rows for each compact column count")
+    func skeletonPlaceholderCountMatchesColumns() {
+        // 首屏：窄屏按列数填满 4 行（3 列 12 张，2 列 8 张），宽屏保持 8 张
+        #expect(BangumiGridLayout.skeletonPlaceholderCount(isCompact: true, compactColumnCount: 3) == 12)
+        #expect(BangumiGridLayout.skeletonPlaceholderCount(isCompact: true, compactColumnCount: 2) == 8)
+        #expect(BangumiGridLayout.skeletonPlaceholderCount(isCompact: false, compactColumnCount: 2) == 8)
+
+        // 加载更多：窄屏补齐 1 整行（3 列 3 张，2 列 2 张），宽屏 4 张
+        #expect(
+            BangumiGridLayout.skeletonPlaceholderCount(
+                isCompact: true,
+                compactColumnCount: 3,
+                compactRows: BangumiGridLayout.loadMoreSkeletonRows,
+                regularCount: BangumiGridLayout.regularLoadMoreSkeletonCount
+            ) == 3
+        )
+        #expect(
+            BangumiGridLayout.skeletonPlaceholderCount(
+                isCompact: true,
+                compactColumnCount: 2,
+                compactRows: BangumiGridLayout.loadMoreSkeletonRows,
+                regularCount: BangumiGridLayout.regularLoadMoreSkeletonCount
+            ) == 2
+        )
+        #expect(
+            BangumiGridLayout.skeletonPlaceholderCount(
+                isCompact: false,
+                compactColumnCount: 3,
+                compactRows: BangumiGridLayout.loadMoreSkeletonRows,
+                regularCount: BangumiGridLayout.regularLoadMoreSkeletonCount
+            ) == 4
+        )
+
+        // 非法参数保底为正数
+        #expect(
+            BangumiGridLayout.skeletonPlaceholderCount(
+                isCompact: true,
+                compactColumnCount: 0,
+                compactRows: 0
+            ) == 1
+        )
+        #expect(
+            BangumiGridLayout.skeletonPlaceholderCount(
+                isCompact: false,
+                regularCount: 0
+            ) == 1
+        )
+    }
 }

@@ -4,6 +4,28 @@ import SwiftUI
 public struct TagSectionView: View {
     @State private var model: TagBrowseViewModel
     var onTapItem: (BangumiItem) -> Void
+    /// 窄屏宫格密度（3 列 / 2 列），与追番页共用同一份持久化设置。
+    @AppStorage(FollowGridSettings.densityKey) private var gridDensityRaw: String =
+        FollowGridSettings.densityDefault.rawValue
+    #if os(iOS)
+        @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
+
+    private var isCompact: Bool {
+        #if os(iOS)
+            return sizeClass == .compact
+        #else
+            return false
+        #endif
+    }
+
+    private var gridDensity: FollowGridDensity {
+        FollowGridSettings.density(rawValue: gridDensityRaw)
+    }
+
+    private var showsDensityToggle: Bool {
+        isCompact && (!model.items.isEmpty || model.isLoading)
+    }
 
     public init(
         api: BangumiAPIClientProtocol,
@@ -20,7 +42,7 @@ public struct TagSectionView: View {
                 ScrollToTopAnchor()
                 LazyVStack(alignment: .leading, spacing: 16) {
                     if model.isLoading && model.items.isEmpty {
-                        BangumiSkeletonGrid()
+                        BangumiSkeletonGrid(compactColumnCount: gridDensity.columnCount)
                     } else if model.loadFailed {
                         EmptyStateView(
                             systemImage: "wifi.exclamationmark",
@@ -44,11 +66,14 @@ public struct TagSectionView: View {
                             onTapItem: onTapItem,
                             onLoadMore: { item in
                                 await model.loadMoreIfNeeded(currentItem: item)
-                            }
+                            },
+                            compactColumnCount: gridDensity.columnCount
                         ) {
                             if model.isLoadingMore {
-                                BangumiSkeletonGrid(placeholderCount: 4)
-                                    .padding(.top, 4)
+                                BangumiSkeletonGrid.loadMore(
+                                    compactColumnCount: gridDensity.columnCount
+                                )
+                                .padding(.top, 4)
                             }
                         }
                     }
@@ -61,5 +86,12 @@ public struct TagSectionView: View {
         .refreshable { await model.reload() }
         .tubePageStyle()
         .navigationTitle(model.title)
+        .toolbar {
+            if showsDensityToggle {
+                ToolbarItem(placement: .primaryAction) {
+                    BangumiGridDensityButton(densityRaw: $gridDensityRaw)
+                }
+            }
+        }
     }
 }

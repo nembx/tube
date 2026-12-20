@@ -89,13 +89,18 @@ struct BangumiCollectionFilterBar: View {
 
     /// 想看在前面方便「接下来看什么」，搁置 / 抛弃放最后。
     static let order: [BangumiCollectionType?] = [nil, .doing, .wish, .collect, .onHold, .dropped]
+    static let defaultSelection: BangumiCollectionType = .doing
+
+    static func showsChip(for type: BangumiCollectionType?, count: Int, selected: BangumiCollectionType?) -> Bool {
+        type == nil || type == defaultSelection || type == selected || count > 0
+    }
 
     var body: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
                 ForEach(Array(Self.order.enumerated()), id: \.offset) { _, type in
                     let count = count(for: type)
-                    if type == nil || count > 0 {
+                    if Self.showsChip(for: type, count: count, selected: selected) {
                         chip(type, count: count)
                     }
                 }

@@ -208,4 +208,15 @@ struct BangumiAccountModelsTests {
         #expect(BangumiCollectionFilterBar.order[0] == nil)
         #expect(BangumiCollectionFilterBar.order.count == BangumiCollectionType.allCases.count + 1)
     }
+
+    @Test("收藏页默认在看，空分类仍可显示当前筛选与全部入口")
+    @MainActor
+    func collectionFilterDefaultsAndEmptyChips() {
+        #expect(BangumiCollectionFilterBar.defaultSelection == .doing)
+        #expect(BangumiCollectionFilterBar.showsChip(for: nil, count: 0, selected: .doing))
+        #expect(BangumiCollectionFilterBar.showsChip(for: .doing, count: 0, selected: nil))
+        #expect(BangumiCollectionFilterBar.showsChip(for: .wish, count: 0, selected: .wish))
+        #expect(!BangumiCollectionFilterBar.showsChip(for: .wish, count: 0, selected: .doing))
+        #expect(BangumiCollectionFilterBar.showsChip(for: .collect, count: 1, selected: .doing))
+    }
 }

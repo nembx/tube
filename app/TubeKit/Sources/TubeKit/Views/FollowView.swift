@@ -154,13 +154,13 @@ public struct FollowView: View {
     @Environment(BangumiAuthStore.self) private var auth
     @Environment(BangumiCollectionStore.self) private var collections
     /// 登录后按 bgm 状态筛选；nil 是全部。
-    @State private var selectedType: BangumiCollectionType? = nil
+    @State private var selectedType: BangumiCollectionType? = BangumiCollectionFilterBar.defaultSelection
     /// 宫格密度（3 列 / 2 列）。存 UserDefaults，选过就记住。
     @AppStorage(FollowGridSettings.densityKey) private var gridDensityRaw: String =
         FollowGridSettings.densityDefault.rawValue
 
     private var gridDensity: FollowGridDensity {
-        FollowGridDensity(rawValue: gridDensityRaw) ?? FollowGridSettings.densityDefault
+        FollowGridSettings.density(rawValue: gridDensityRaw)
     }
 
     public init(followStore: FollowStore, onTapItem: @escaping (BangumiItem) -> Void) {
@@ -190,21 +190,11 @@ public struct FollowView: View {
         .toolbarBackground(.hidden, for: .automatic)
         // 宫格密度开关：压在头图上，和首页右上角的搜索键同一套摆法。
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                if !followStore.items.isEmpty {
-                    Button(action: toggleGridDensity) {
-                        Image(systemName: gridDensity.systemImage)
-                            .contentTransition(.symbolEffect(.replace))
-                    }
-                    .accessibilityLabel("切换为\(gridDensity.toggled.label)宫格")
+            if !followStore.items.isEmpty {
+                ToolbarItem(placement: .primaryAction) {
+                    BangumiGridDensityButton(densityRaw: $gridDensityRaw)
                 }
             }
-        }
-    }
-
-    private func toggleGridDensity() {
-        withAnimation(.easeInOut(duration: 0.18)) {
-            gridDensityRaw = gridDensity.toggled.rawValue
         }
     }
 
@@ -252,6 +242,15 @@ public struct FollowView: View {
 
     @ViewBuilder
     private var content: some View {
+        if auth.isLoggedIn {
+            BangumiCollectionFilterBar(
+                selected: $selectedType,
+                items: followStore.items,
+                scheme: colorScheme
+            )
+            .padding(.horizontal, FollowLayout.compactHorizontalPadding)
+            .padding(.top, 10)
+        }
         if followStore.items.isEmpty {
             EmptyStateView(
                 systemImage: "star",
@@ -261,36 +260,25 @@ public struct FollowView: View {
                     : "在详情页点一下星标，收藏的番剧会出现在这里。"
             )
             .padding(.top, 24)
+        } else if visibleItems.isEmpty {
+            EmptyStateView(
+                systemImage: "tray",
+                title: "这一类还没有番剧",
+                message: "换个状态看看。"
+            )
+            .padding(.top, 24)
         } else {
-            if auth.isLoggedIn {
-                BangumiCollectionFilterBar(
-                    selected: $selectedType,
-                    items: followStore.items,
-                    scheme: colorScheme
-                )
-                .padding(.horizontal, FollowLayout.compactHorizontalPadding)
-                .padding(.top, 10)
+            BangumiGrid(
+                items: visibleItems,
+                onTapItem: onTapItem,
+                onLoadMore: { _ in },
+                compactColumnCount: gridDensity.columnCount
+            ) {
+                EmptyView()
             }
-            if visibleItems.isEmpty {
-                EmptyStateView(
-                    systemImage: "tray",
-                    title: "这一类还没有番剧",
-                    message: "换个状态看看。"
-                )
-                .padding(.top, 24)
-            } else {
-                BangumiGrid(
-                    items: visibleItems,
-                    onTapItem: onTapItem,
-                    onLoadMore: { _ in },
-                    compactColumnCount: gridDensity.columnCount
-                ) {
-                    EmptyView()
-                }
-                .padding(.horizontal, FollowLayout.compactHorizontalPadding)
-                .padding(.top, 8)
-                .padding(.bottom, 28)
-            }
+            .padding(.horizontal, FollowLayout.compactHorizontalPadding)
+            .padding(.top, 8)
+            .padding(.bottom, 28)
         }
     }
 }

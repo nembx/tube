@@ -54,4 +54,11 @@ struct FollowGridSettingsTests {
         #expect(FollowGridDensity.three.label == "三列")
         #expect(FollowGridDensity.two.label == "两列")
     }
+
+    @Test("parses raw values with fallback to default")
+    func parsesRawValues() {
+        #expect(FollowGridSettings.density(rawValue: "two") == .two)
+        #expect(FollowGridSettings.density(rawValue: "three") == .three)
+        #expect(FollowGridSettings.density(rawValue: "invalid") == .three)
+    }
 }

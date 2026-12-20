@@ -12,7 +12,7 @@ public struct RegularFollowView: View {
     @Environment(BangumiAuthStore.self) private var auth
     @Environment(BangumiCollectionStore.self) private var collections
     /// 登录后按 bgm 状态筛选；nil 是全部。
-    @State private var selectedType: BangumiCollectionType? = nil
+    @State private var selectedType: BangumiCollectionType? = BangumiCollectionFilterBar.defaultSelection
 
     public init(followStore: FollowStore, onTapItem: @escaping (BangumiItem) -> Void) {
         self.followStore = followStore
@@ -133,6 +133,14 @@ public struct RegularFollowView: View {
 
     @ViewBuilder
     private var content: some View {
+        if auth.isLoggedIn {
+            BangumiCollectionFilterBar(
+                selected: $selectedType,
+                items: followStore.items
+            )
+            .padding(.horizontal, RegularHomeHeroLayout.horizontalPadding)
+            .padding(.top, 14)
+        }
         if followStore.items.isEmpty {
             EmptyStateView(
                 systemImage: "star",
@@ -142,33 +150,23 @@ public struct RegularFollowView: View {
                     : "在详情页点一下星标，收藏的番剧会出现在这里。"
             )
             .padding(.top, 32)
+        } else if visibleItems.isEmpty {
+            EmptyStateView(
+                systemImage: "tray",
+                title: "这一类还没有番剧",
+                message: "换个状态看看。"
+            )
+            .padding(.top, 32)
         } else {
-            if auth.isLoggedIn {
-                BangumiCollectionFilterBar(
-                    selected: $selectedType,
-                    items: followStore.items
-                )
-                .padding(.horizontal, RegularHomeHeroLayout.horizontalPadding)
-                .padding(.top, 14)
+            BangumiGrid(
+                items: visibleItems,
+                onTapItem: onTapItem,
+                onLoadMore: { _ in }
+            ) {
+                EmptyView()
             }
-            if visibleItems.isEmpty {
-                EmptyStateView(
-                    systemImage: "tray",
-                    title: "这一类还没有番剧",
-                    message: "换个状态看看。"
-                )
-                .padding(.top, 32)
-            } else {
-                BangumiGrid(
-                    items: visibleItems,
-                    onTapItem: onTapItem,
-                    onLoadMore: { _ in }
-                ) {
-                    EmptyView()
-                }
-                .padding(.horizontal, RegularHomeHeroLayout.horizontalPadding)
-                .padding(.top, 12)
-            }
+            .padding(.horizontal, RegularHomeHeroLayout.horizontalPadding)
+            .padding(.top, 12)
         }
     }
 }
